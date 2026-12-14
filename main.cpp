@@ -77,14 +77,15 @@ void assignInitialRanks() {
     }
 }
 
-int getSecondRank(int id) {
-    if (id + 1 < n)
-        return r1[id + 1];
+// Updated to accept step length k
+int getSecondRank(int id, int k) {
+    if (id + k < n)
+        return r1[id + k];
 
     return 0;
 }
 
-void mergeBySecondRank(vector<int>& arr, int l, int m, int r) {
+void mergeBySecondRank(vector<int>& arr, int l, int m, int r, int step) {
     int n1 = m - l + 1;
     int n2 = r - m;
 
@@ -99,7 +100,7 @@ void mergeBySecondRank(vector<int>& arr, int l, int m, int r) {
     int i = 0, j = 0, k = l;
 
     while (i < n1 && j < n2) {
-        if (getSecondRank(L[i]) <= getSecondRank(R[j]))
+        if (getSecondRank(L[i], step) <= getSecondRank(R[j], step))
             arr[k++] = L[i++];
         else
             arr[k++] = R[j++];
@@ -109,15 +110,15 @@ void mergeBySecondRank(vector<int>& arr, int l, int m, int r) {
     while (j < n2) arr[k++] = R[j++];
 }
 
-void mergeSortBySecondRank(vector<int>& arr, int left, int right) {
+void mergeSortBySecondRank(vector<int>& arr, int left, int right, int step) {
     if (left >= right) return;
 
     int mid = (left + right) / 2;
 
-    mergeSortBySecondRank(arr, left, mid);
-    mergeSortBySecondRank(arr, mid + 1, right);
+    mergeSortBySecondRank(arr, left, mid, step);
+    mergeSortBySecondRank(arr, mid + 1, right, step);
 
-    mergeBySecondRank(arr, left, mid, right);
+    mergeBySecondRank(arr, left, mid, right, step);
 }
 
 void mergeByFirstRank(vector<int>& arr, int l, int m, int r) {
@@ -156,7 +157,8 @@ void mergeSortByFirstRank(vector<int>& arr, int left, int right) {
     mergeByFirstRank(arr, left, mid, right);
 }
 
-void assignNewRanks() {
+// Updated to accept step length k and return the highest rank assigned
+int assignNewRanks(int k) {
     int rank = 1;
 
     r2[suffixesIDs[0]] = rank;
@@ -166,16 +168,49 @@ void assignNewRanks() {
         int curr = suffixesIDs[i];
 
         if (r1[prev] != r1[curr] ||
-            getSecondRank(prev) != getSecondRank(curr)) {
+            getSecondRank(prev, k) != getSecondRank(curr, k)) {
             rank++;
         }
 
         r2[curr] = rank;
     }
+
+    return rank;
 }
+
 int main() {
+    // 1. Initial setup (prefixes of length 1)
+    initializeSuffixes(s);
+    initializeTags(s);
+    initializeIDs();
 
+    mergeSortByTag(suffixesIDs, 0, n - 1);
+    assignInitialRanks();
 
+    // 2. Prefix doubling loop (k = 1, 2, 4, ...)
+    for (int k = 1; k < n; k *= 2) {
+        // Stable sort by second half (id + k), then by first half (id)
+        mergeSortBySecondRank(suffixesIDs, 0, n - 1, k);
+        mergeSortByFirstRank(suffixesIDs, 0, n - 1);
 
+        // Compute new equivalence classes in r2 and get max rank
+        int maxRank = assignNewRanks(k);
 
+        // Update r1 with the newly computed ranks for the next iteration
+        r1 = r2;
+
+        // Termination condition: all n suffixes have distinct ranks (1..n)
+        if (maxRank == n) {
+            break;
+        }
+    }
+
+    // 3. Output the final Suffix Array
+    cout << "Suffix Array for \"" << s << "\":\n";
+    for (int i = 0; i < n; i++) {
+        int id = suffixesIDs[i];
+        cout << id << " : " << suffixes[id] << "\n";
+    }
+
+    return 0;
 }
